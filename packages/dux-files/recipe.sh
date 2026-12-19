@@ -8,7 +8,7 @@ homepage=https://github.com/duxlabs-dev/dux-files
 # Same release numbers as dms itself.
 track=tags
 tag_regex='^v[0-9]+\.[0-9]+\.[0-9]+$'
-pkgrel=1
+pkgrel=2
 arches=(amd64)
 
 section=utils
@@ -21,9 +21,9 @@ Built from upstream source; see /usr/share/doc/dux-files/README.build."
 
 build_depends=(golang-go make)
 
-# QML modules it imports (quickshell itself is from trixie-backports).
+# The runtime it runs on since 2.2 (built by this repo), plus the QML modules it imports.
 depends=(
-  quickshell
+  libdux-qt-runtime0
   qml6-module-qtcore qml6-module-qtquick qml6-module-qtquick-controls
   qml6-module-qtquick-effects qml6-module-qtquick-layouts
   qml6-module-qtquick-shapes qml6-module-qtquick-templates

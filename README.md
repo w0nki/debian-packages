@@ -81,7 +81,7 @@ Pin: release o=selfbuilt
 Pin-Priority: 100
 EOF
 
-# dms needs quickshell, which Debian ships in trixie-backports.
+# Backports: some build dependencies and tools come from there.
 echo 'deb http://deb.debian.org/debian trixie-backports main' \
   | sudo tee /etc/apt/sources.list.d/backports.list
 
@@ -169,15 +169,19 @@ scripts/local-build.sh niri v25.11     # a specific tag
   packaging guide lists them. The binary isn't stripped, because upstream asks
   packagers to keep line tables so panic backtraces are useful.
 - **dms** (DankMaterialShell, now called Dux Modular Shell upstream): the Go
-  `dms` binary is built from source and the QML shell is installed to
-  `/usr/share/quickshell/dms`, following upstream's own Debian packaging
-  (which ships a prebuilt binary instead). Needs `quickshell` from
-  trixie-backports, plus the two packages below.
+  `dms` binary is built from source with the QML shell built into it, following
+  upstream's own Debian packaging (which ships a prebuilt binary instead). Runs
+  on `libdux-qt-runtime0` (below) since 2.2.
 - **matugen**: the Material You color generator dms uses for theming. Rust,
   always built with current stable Rust because it doesn't declare a minimum.
 - **dux-search**: the `dsearch` file search service behind the dms launcher's
   file results. Ships a systemd user unit; turn it on per user with
   `systemctl --user enable --now dsearch`.
+- **libdux-qt-runtime0**: the DMS project's fork of Quickshell, built as a
+  shared library. Since 2.2, dms, dms-greeter, dux-calendar and dux-files load
+  it instead of running the separate `quickshell` program, so they depend on
+  it. It uses Qt's private APIs, so the package is tied to the exact Qt version
+  it was built against; after a Qt update, bump its `pkgrel` to rebuild.
 - **dms-greeter**: the DMS login screen for greetd (upstream repo:
   `dux-greeter`). Same package name as the DMS repo's, so it upgrades that
   one in place. Creates the `greeter` user on install. On a new machine, run

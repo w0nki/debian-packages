@@ -10,7 +10,7 @@ homepage=https://github.com/duxlabs-dev/dux-shell
 # Releases are vX.Y.Z; skips betas and anything else.
 track=tags
 tag_regex='^v[0-9]+\.[0-9]+\.[0-9]+$'
-pkgrel=2
+pkgrel=3
 arches=(amd64)
 
 section=x11
@@ -23,10 +23,11 @@ Built from upstream source; see /usr/share/doc/dms/README.build."
 
 build_depends=(golang-go make)
 
-# quickshell comes from trixie-backports (see EXTRA_APT_SOURCES in config.sh).
+# Since 2.2, dms runs its interface on libdux-qt-runtime0 (built by this repo)
+# instead of the separate quickshell program.
 # matugen and dux-search are built by this repo too.
 depends=(
-  quickshell accountsservice cava matugen dux-search qt6ct
+  libdux-qt-runtime0 accountsservice cava matugen dux-search qt6ct
   qml6-module-qtcore qml6-module-qtmultimedia qml6-module-qtqml
   qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-dialogs
   qml6-module-qtquick-effects qml6-module-qtquick-layouts
@@ -53,16 +54,17 @@ build() {
 package() {
   install -Dm755 core/bin/dms "$pkgdir/usr/bin/dms"
 
-  # The QML shell itself. -L follows the DCommon symlink into the submodule.
-  install -d "$pkgdir/usr/share/quickshell/dms"
-  cp -rL quickshell/. "$pkgdir/usr/share/quickshell/dms/"
-  rm -rf "$pkgdir/usr/share/quickshell/dms/"{core,distro,tests,.git*}
+  # Since 2.2 the QML shell is built into the dms binary; nothing goes in
+  # /usr/share/quickshell any more.
 
   install -Dm644 assets/systemd/dms.service "$pkgdir/usr/lib/systemd/user/dms.service"
   install -Dm644 assets/dms-open.desktop "$pkgdir/usr/share/applications/dms-open.desktop"
   install -Dm644 assets/dev.duxlabs.shell.desktop "$pkgdir/usr/share/applications/dev.duxlabs.shell.desktop"
   install -Dm644 assets/dev.duxlabs.shell.notepad.desktop "$pkgdir/usr/share/applications/dev.duxlabs.shell.notepad.desktop"
   install -Dm644 assets/dev.duxlabs.shell.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/dev.duxlabs.shell.svg"
+  if [[ -f assets/polkit/dev.duxlabs.shell.rules ]]; then
+    install -Dm644 assets/polkit/dev.duxlabs.shell.rules "$pkgdir/usr/share/polkit-1/rules.d/dev.duxlabs.shell.rules"
+  fi
 
   local bin=core/bin/dms
   install -d "$pkgdir/usr/share/bash-completion/completions" \
@@ -78,7 +80,7 @@ smoke_test() {
   # so run it as the unprivileged "nobody" user with a throwaway home dir.
   local home; home="$(mktemp -d)"; chown nobody "$home"
   runuser -u nobody -- env HOME="$home" dms version
-  test -f /usr/share/quickshell/dms/shell.qml
-  test -f /usr/share/quickshell/dms/DCommon/Widgets/DIcon.qml
-  command -v qs || command -v quickshell
+  # The runtime dms loads its interface with must be installed and findable.
+  ldconfig -p | grep -q 'libdux-qt-runtime\.so\.0 ' \
+    || die "libdux-qt-runtime.so.0 not installed; dms qs would fail"
 }

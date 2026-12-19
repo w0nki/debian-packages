@@ -12,7 +12,7 @@ homepage=https://github.com/duxlabs-dev/dux-greeter
 # Same release numbers as dms itself (v2.1.2 and so on).
 track=tags
 tag_regex='^v[0-9]+\.[0-9]+\.[0-9]+$'
-pkgrel=2
+pkgrel=3
 arches=(amd64)
 
 section=x11
@@ -25,9 +25,9 @@ Built from upstream source; see /usr/share/doc/dms-greeter/README.build."
 
 build_depends=(golang-go make)
 
-# quickshell comes from trixie-backports.
+# Since 2.2 the greeter runs on libdux-qt-runtime0 instead of quickshell.
 depends=(
-  greetd quickshell
+  greetd libdux-qt-runtime0
   qml6-module-qtcore qml6-module-qtqml qml6-module-qtquick
   qml6-module-qtquick-controls qml6-module-qtquick-effects
   qml6-module-qtquick-layouts qml6-module-qtquick-templates
