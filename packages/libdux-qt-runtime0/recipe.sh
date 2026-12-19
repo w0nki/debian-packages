@@ -40,6 +40,10 @@ conflicts=(libdux-qt-base0)
 replaces=(libdux-qt-base0)
 
 build() {
+  # ext-background-effect (DMS's blur) needs wayland-protocols 1.45 or newer.
+  # Debian 13 ships 1.44; trixie-backports has a newer one. Only used while building.
+  apt-get install -y -qq --no-install-recommends -t "${SUITE}-backports" wayland-protocols >/dev/null
+
   # The crash handler needs cpptrace; use it if Debian has it, otherwise build without.
   local crash=OFF
   if apt-get install -y -qq --no-install-recommends libcpptrace-dev >/dev/null 2>&1; then
