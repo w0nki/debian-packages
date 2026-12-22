@@ -126,6 +126,9 @@ fields:
 | `build()` | Runs in the source dir. |
 | `package()` | Install files into `$pkgdir` (e.g. `$pkgdir/usr/bin/foo`). |
 | `smoke_test()` | Runs after the .deb is apt-installed into a clean container. A good one is `foo --version`. |
+| `prebuilt` | `true` mirrors upstream's own .deb instead of building: `fetch_prebuilt()` downloads it, and it's smoke-tested and published unchanged. `build()`/`package()` aren't used. |
+| `fetch_prebuilt()` | Mirror mode only. Download upstream's .deb to the path in `$1`, usually with `fetch_github_release_deb`. |
+| `published_matches()` | Optional. Decides whether a published version is a build of a given tag. Mirrored packages override it, since they keep upstream's own Debian revision. |
 
 Helpers you can call: `ensure_rust` uses Debian's rustc if it meets the crate's
 `rust-version`, and installs the stable toolchain with rustup if not (set
@@ -134,6 +137,8 @@ fetch the exact Go version the project's `go.mod` asks for (checked against
 Google's Go checksum database).
 `ensure_zig <ver>` downloads that exact Zig release and verifies its signature.
 `fetch_minisigned <url> <pubkey> <out>` downloads a file and checks its signature.
+`fetch_github_release_deb <owner/repo> <tag> <asset-regex> <out>` downloads one
+release asset and checks it against the SHA-256 digest GitHub records for it.
 
 If a package depends on another one this repo builds, just list it in
 `depends`. The test step offers apt everything built in the same run plus
@@ -200,13 +205,15 @@ scripts/local-build.sh niri v25.11     # a specific tag
   pins, and builds the Rust part from source instead of downloading it
   prebuilt. Needs port 53317 TCP and UDP open
   (`sudo ufw allow 53317`).
-- **sunshine**: Moonlight game-stream host. Built with upstream's own
-  `scripts/linux_build.sh` (the script their trixie packages use), with CUDA
-  so NVENC works on NVIDIA cards. Follows GitHub's "latest release" rather
-  than the newest tag, because upstream tags pre-releases the same way. The
-  build is large (CUDA toolkit), so the recipe sets `large_build=true` to
-  free disk space on the runner first; expect about an hour. After
-  installing: `systemctl --user enable --now app-dev.lizardbyte.app.Sunshine.service`,
+- **sunshine**: Moonlight game-stream host. **Mirrored, not built**: the
+  recipe downloads the official Debian trixie .deb from upstream's GitHub
+  release, checks its SHA-256 against the digest GitHub records for the
+  asset, smoke-tests it and publishes it unchanged (it keeps upstream's
+  version, e.g. `2026.1213.30823-1+debiantrixie`). It's built with CUDA, so
+  NVENC works on NVIDIA cards, and its postinst sets the KMS capture
+  capabilities on every upgrade. Follows GitHub's "latest release" rather
+  than the newest tag, because upstream tags pre-releases the same way.
+  After installing: `systemctl --user enable --now app-dev.lizardbyte.app.Sunshine.service`,
   then open https://localhost:47990.
 - **ghostty**: included but `enabled=false`. Ghostty's build needs a
   specific Zig release that I couldn't download where this was written, so it
@@ -226,7 +233,8 @@ scripts/local-build.sh niri v25.11     # a specific tag
 - **History stays small.** The `gh-pages` branch is rewritten as a single commit
   on each publish, so old .debs don't pile up in git.
 - **What you're trusting:** upstream's git tags (or signed tarballs where a
-  recipe uses them), GitHub's runners, Debian's archive for build deps, and
+  recipe uses them), upstream's own release binaries for mirrored packages
+  (sunshine), GitHub's runners, Debian's archive for build deps, and
   whoever can get at your repo's secrets. Turn on 2FA, and don't add other
   people as collaborators unless you mean it.
 - **Moving to Debian 14 (forky):** change `SUITE` in `config.sh` and the

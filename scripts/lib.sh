@@ -42,6 +42,13 @@ recipe_defaults() {
   # Default fetch: shallow clone of the tag, or a blobless clone at the commit.
   fetch() { default_fetch; }
   smoke_test() { :; }
+  # Mirror mode: true means don't build; fetch_prebuilt() downloads upstream's
+  # own .deb into the path it's given, and it's published unchanged.
+  prebuilt=false
+  fetch_prebuilt() { die "$pkgname: prebuilt=true needs a fetch_prebuilt() function"; }
+  # Is published version $1 a build of upstream tag $2? (tags mode)
+  # Mirrored packages keep upstream's own Debian revision, so they override this.
+  published_matches() { [[ "$1" == "$(version_from_tag "$2")-$(deb_revision)" ]]; }
 }
 
 list_recipes() {
@@ -152,6 +159,33 @@ fetch_minisigned() {
   minisign -V -q -P "$key" -m "$out" -x "$out.minisig" \
     || die "minisign verification FAILED for $url"
   log "verified signature: $(basename "$out")"
+}
+
+# Download one .deb attached to a GitHub release and check it against the
+# SHA-256 digest GitHub records for the asset. Needs curl and jq.
+#   fetch_github_release_deb OWNER/REPO TAG ASSET_NAME_REGEX OUTFILE
+# The regex must match exactly one asset. GH_TOKEN, if set, raises the API rate limit.
+fetch_github_release_deb() {
+  local slug="$1" tag="$2" pattern="$3" out="$4" api json name url digest
+  local -a auth=() names=()
+  api="${GITHUB_API_URL:-https://api.github.com}"
+  [[ -n "${GH_TOKEN:-}" ]] && auth=(-H "Authorization: Bearer $GH_TOKEN")
+  json="$(curl -fsSL --retry 3 "${auth[@]}" -H 'Accept: application/vnd.github+json' \
+          "$api/repos/$slug/releases/tags/$tag")" \
+    || die "couldn't read release $tag of $slug from the GitHub API"
+  mapfile -t names < <(jq -r --arg re "$pattern" '.assets[] | select(.name | test($re)) | .name' <<<"$json")
+  ((${#names[@]} == 1)) \
+    || die "expected 1 asset matching '$pattern' in $slug $tag, found ${#names[@]}: ${names[*]:-none}"
+  name="${names[0]}"
+  url="$(jq -r --arg n "$name" '.assets[] | select(.name == $n) | .browser_download_url' <<<"$json")"
+  digest="$(jq -r --arg n "$name" '.assets[] | select(.name == $n) | .digest // empty' <<<"$json")"
+  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] \
+    || die "GitHub lists no sha256 digest for $name; refusing to use it unverified"
+  log "downloading $name"
+  curl -fsSL --retry 3 -o "$out" "$url" || die "download failed: $url"
+  echo "${digest#sha256:}  $out" | sha256sum --check --quiet --status - \
+    || die "SHA-256 MISMATCH for $name (expected ${digest#sha256:})"
+  log "verified sha256 of $name"
 }
 
 # ---------------------------------------------------------------------------

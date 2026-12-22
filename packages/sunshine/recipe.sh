@@ -1,14 +1,23 @@
 # shellcheck shell=bash
 # sunshine — self-hosted game stream host for Moonlight
 #
-# Uses upstream's own build script (scripts/linux_build.sh), the same one their
-# Debian trixie packages are built with, so dependency lists, the CUDA version
-# and CMake options stay in step with upstream. We just install the result
-# into a .deb with this repo's tooling instead of CPack.
+# MIRRORED, not built: Sunshine's own developers publish a Debian trixie .deb
+# with every release. Building it ourselves needs the multi-GB CUDA toolkit and
+# still pulls upstream's prebuilt FFmpeg, so it bought little extra trust for an
+# hour-long build. Instead we download upstream's .deb from the GitHub release,
+# check it against the SHA-256 GitHub records for that asset, smoke-test it, and
+# publish it byte-for-byte unchanged. Upstream's own postinst sets the
+# capabilities KMS capture needs, so they're reapplied on every upgrade.
 
 pkgname=sunshine
 upstream_git=https://github.com/LizardByte/Sunshine.git
 homepage=https://app.lizardbyte.dev/Sunshine
+summary="self-hosted game stream host for Moonlight"
+
+prebuilt=true
+arches=(amd64)
+# fetch_github_release_deb parses the GitHub API with jq.
+build_depends=(jq)
 
 # Sunshine publishes frequent pre-releases with the same tag format as stable
 # releases (vYYYY.MDD.HHMMSS), so the tag name can't tell them apart. Ask
@@ -20,73 +29,30 @@ latest_ref() {
   gh api repos/LizardByte/Sunshine/releases/latest --jq .tag_name
 }
 
-pkgrel=1
-arches=(amd64)
-
-section=video
-summary="self-hosted game stream host for Moonlight"
-description="Sunshine streams games and the desktop from this machine to Moonlight
-clients, with hardware encoding on NVIDIA (NVENC), AMD and Intel (VA-API).
-
-After installing, enable it for your user:
-  systemctl --user enable --now app-dev.lizardbyte.app.Sunshine.service
-then open https://localhost:47990 to set it up.
-
-Built from upstream source; see /usr/share/doc/sunshine/README.build."
-
-# Upstream's script installs the real build dependencies itself, including
-# the CUDA toolkit for NVENC, which is a multi-GB download.
-build_depends=()
-large_build=true
-
-# setcap is used by postinst to grant KMS screen capture.
-depends=(libcap2-bin)
-
-fetch() {
-  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$upstream_ref" \
-    --recurse-submodules --shallow-submodules "$upstream_git" "$srcdir"
-  commit="$(git -C "$srcdir" rev-parse HEAD)"
+# Upstream's version is the tag without the v, plus its own revision
+# (e.g. 2026.1213.30823-1+debiantrixie). Older source builds from this repo
+# (-0local1) don't count, so the first run replaces them with the mirror.
+published_matches() {
+  local v="$1" up
+  up="$(version_from_tag "$2")"
+  [[ "$v" == "$up"-* && "$v" != *"-0${VENDOR_TAG}"* ]]
 }
 
-build() {
-  # GitHub's container jobs use an empty $HOME; upstream's script sources ~/.bashrc.
-  [[ -f "$HOME/.bashrc" ]] || touch "$HOME/.bashrc"
-
-  # Version info for Sunshine's CMake (otherwise it tries to work it out from git).
-  export BRANCH=master BUILD_VERSION="$upstream_ref" COMMIT="$commit"
-
-  local opts=(
-    --sudo-off
-    --cuda-patches   # upstream uses this for its own trixie build (glibc 2.41 vs CUDA headers)
-    --num-processors="$jobs"
-    --publisher-name="${GITHUB_REPOSITORY:-local build}"
-    --publisher-website="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-}"
-    --publisher-issue-url="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-}/issues"
-  )
-  # For a machine without an NVIDIA GPU you can skip the large CUDA download:
-  #   SUNSHINE_CUDA=0 scripts/local-build.sh sunshine
-  [[ "${SUNSHINE_CUDA:-1}" == 1 ]] || opts+=(--skip-cuda)
-
-  ./scripts/linux_build.sh --step=deps "${opts[@]}"
-  ./scripts/linux_build.sh --step=cmake "${opts[@]}"
-  # We don't ship the tests or docs, so don't spend time building them.
-  cmake -B build -DBUILD_TESTS=OFF -DBUILD_DOCS=OFF >/dev/null
-  ./scripts/linux_build.sh --step=validation "${opts[@]}"
-  ./scripts/linux_build.sh --step=build "${opts[@]}"
+# Upstream has used two asset names for the same package:
+#   sunshine-debian-trixie-amd64.deb               (older releases)
+#   sunshine_<ver>-1+debiantrixie_amd64.deb        (newer releases)
+fetch_prebuilt() {
+  fetch_github_release_deb LizardByte/Sunshine "$upstream_ref" \
+    "^(sunshine-debian-${SUITE}-${arch}\.deb|sunshine_.+\+debian${SUITE}_${arch}\.deb)$" "$1"
 }
 
-package() {
-  DESTDIR="$pkgdir" cmake --install build
-  # The CUDA toolkit is several GB; free the space before the .deb is assembled.
-  rm -rf build/cuda
-}
-
+# Runs after `apt install` of the .deb in a clean container.
 smoke_test() {
   sunshine --version
-  test -f /usr/lib/udev/rules.d/60-sunshine.rules
-  test -f /usr/lib/systemd/user/app-dev.lizardbyte.app.Sunshine.service
-  # postinst grants the capabilities KMS capture needs. Some containers
-  # don't allow setting them, so only warn here.
-  getcap /usr/bin/sunshine | grep -q cap_sys_admin \
+  compgen -G '/usr/lib/systemd/user/*[Ss]unshine*.service' >/dev/null \
+    || die "no Sunshine systemd user unit in the package"
+  # Upstream's postinst grants the capabilities KMS capture needs. Some
+  # containers don't allow setting them, so only warn here.
+  getcap "$(readlink -f /usr/bin/sunshine)" | grep -q cap_sys_admin \
     || echo "warning: capabilities not set (normal in some containers)" >&2
 }

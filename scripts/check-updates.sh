@@ -47,7 +47,8 @@ for name in $(list_recipes); do
 
     if [[ "$track" == tags ]]; then
       want="$(version_from_tag "$ref")-$(deb_revision)"
-      matches() { [[ "$1" == "$want" ]]; }
+      [[ "$prebuilt" == true ]] && want="$(version_from_tag "$ref")-<upstream revision>"
+      matches() { published_matches "$1" "$ref"; }
     else
       want="*.${ref:0:7}-$(deb_revision)"
       matches() { [[ "$1" == *".${ref:0:7}-$(deb_revision)" ]]; }

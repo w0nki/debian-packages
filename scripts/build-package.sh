@@ -33,6 +33,30 @@ if [[ -z "$upstream_ref" ]]; then
 fi
 log "building $pkgname at $upstream_ref for $arch"
 
+# --- mirror mode: take upstream's own .deb unchanged ------------------------
+if [[ "$prebuilt" == true ]]; then
+  work="$(mktemp -d "${TMPDIR:-/tmp}/mirror-$pkgname.XXXXXX")"
+  dl="$work/upstream.deb"
+  fetch_prebuilt "$dl"
+  [[ -s "$dl" ]] || die "fetch_prebuilt() did not produce a .deb"
+  dpkg-deb --info "$dl" >/dev/null || die "downloaded file is not a valid .deb"
+  p="$(dpkg-deb --field "$dl" Package)"
+  v="$(dpkg-deb --field "$dl" Version)"
+  a="$(dpkg-deb --field "$dl" Architecture)"
+  [[ "$p" == "$pkgname" ]] || die "upstream .deb is package '$p', expected '$pkgname'"
+  [[ "$a" == "$arch" || "$a" == all ]] || die "upstream .deb is for '$a', expected '$arch'"
+  published_matches "$v" "$upstream_ref" || die "upstream .deb version '$v' doesn't match $upstream_ref"
+  # Canonical name, so the pool keeps versions apart (upstream names may not be versioned).
+  mkdir -p "$outdir"
+  deb="$outdir/${p}_${v#*:}_${a}.deb"
+  cp "$dl" "$deb"
+  rm -rf "$work"
+  log "mirrored upstream .deb unchanged: $(basename "$deb")"
+  dpkg-deb --field "$deb" Package Version Architecture Depends Installed-Size >&2
+  echo "$deb"
+  exit 0
+fi
+
 # --- fetch --------------------------------------------------------------
 work="$(mktemp -d "${TMPDIR:-/tmp}/build-$pkgname.XXXXXX")"
 srcdir="$work/src"
