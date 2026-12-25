@@ -1,0 +1,24 @@
+Architectures: amd64
+Codename: trixie
+Components: main
+Date: Fri, 25 Dec 2026 17:25:02 +0000
+Description: Packages built from upstream source by GitHub Actions
+Label: Self-built packages
+Origin: selfbuilt
+Suite: trixie
+MD5Sum:
+ 11ad59155082fa26e349fc7fcf1b2855            30505 main/binary-amd64/Packages
+ e2d2a9aaf07f8db618af16968fa328b6             8250 main/binary-amd64/Packages.gz
+ 72dd67984389cbb532acaf168c802389             7584 main/binary-amd64/Packages.xz
+SHA1:
+ 32184914541e11e68d722737ddb8582714d74312            30505 main/binary-amd64/Packages
+ 3d614b7333556dc846b49cbdf87e6cdd4b560ccd             8250 main/binary-amd64/Packages.gz
+ a9c4a0d84fb044f8f0af068b4838004fe4c16640             7584 main/binary-amd64/Packages.xz
+SHA256:
+ ba12ead20f5c16558a8bd8256b4bed0a96320d07f5cfe5a69a69326d5ebdf1dd            30505 main/binary-amd64/Packages
+ 1c5dec80862b5af4edb4015d054048dea476a0d9e61ed42812c267894c3b4a9e             8250 main/binary-amd64/Packages.gz
+ cd9697618e2f9926c1ad89f571e908d33dedd9665788ecf2caba00c55248dfa0             7584 main/binary-amd64/Packages.xz
+SHA512:
+ 5d781db423cce7d83e481def6ad2aca7c524f2d1b51cb401a450d1c92a8031638f5697e3088b930ce76254af7e4f8978b97f8980ceb43139d7b5d05f0de092e7            30505 main/binary-amd64/Packages
+ 92d5a160b4a6d61396b479a2151578fab094795d00cc60abbd85dfd72373b2ffb498e17271b8f517cee3a53930fb680cebbdabe95f1cb5488c1748118f7f97c9             8250 main/binary-amd64/Packages.gz
+ 637e952d404a21ecf8882aefdf40e8534c47ff5c0a043cdd860e6abf3f5cffac24e3414cae93e0dea41dd71400e2a85ec4757138af54ad307e084ae4bbf0653a             7584 main/binary-amd64/Packages.xz
